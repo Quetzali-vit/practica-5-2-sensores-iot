@@ -16,7 +16,7 @@ teléfono (sensores de movimiento) mueve la excavadora IoT a través de la API F
   pulsa **Activar sensores** (iOS pide permiso en ese momento), pon el teléfono **horizontal, como volante**,
   quieto, y pulsa **Calibrar**. Después solo hay que mover el teléfono.
 - Sin teléfono: `py pruebas/servidor_sin_cache.py 5530` y usa el **simulador de escritorio** (solo local).
-- Pruebas unitarias: abre `pruebas/pruebas.html` (36 pruebas, sin sensores ni red).
+- Pruebas unitarias: abre `pruebas/pruebas.html` (37 pruebas, sin sensores ni red).
 
 Dependencias: Bootstrap 5.3.3 y Bootstrap Icons 1.11.3 desde jsDelivr, con SRI. Sin frameworks.
 
@@ -53,7 +53,7 @@ js/
   ui.js                 Vista: lecturas, estados, consola con hora (textContent)
   app.js                Clase App: conecta sensores → motores → árbitro → API/WSS → vista
 pruebas/
-  pruebas.html/.js      36 pruebas unitarias con muestras sintéticas
+  pruebas.html/.js      37 pruebas unitarias con muestras sintéticas
   servidor_sin_cache.py Servidor local para probar sin caché
 ```
 
@@ -116,7 +116,7 @@ Principios: **SRP** (cada clase una tarea), **OCP** (nuevas fuentes de sensores 
 
 ## Pruebas
 
-`pruebas/pruebas.html` ejecuta 36 pruebas con muestras sintéticas: ángulos del volante, teléfono de pie
+`pruebas/pruebas.html` ejecuta 37 pruebas con muestras sintéticas: ángulos del volante, teléfono de pie
 (inválido), calibración relativa, estabilidad de 250 ms, histéresis, conflicto, gravedad vertical y lateral,
 sacudidas con frenado y bloqueo de 800 ms, árbitro (una orden por transición, DETENER, desarme, pulso).
 
@@ -131,7 +131,7 @@ Pruebas que **no** se hicieron en esta versión y quedan pendientes (requieren h
 
 - No existe `SUBIR_PALA` / `BAJAR_PALA` en el catálogo. Se usa `SUBIR_BRAZO` / `BAJAR_BRAZO` como más cercano.
   Confirmar con el profesor si debe ser pala o brazo.
-- No existe comando de giro de cabina. El control de cabina no forma parte de esta versión (el volante gira las orugas).
+- La cabina usa los comandos `ABRIR_PALA` (cabina derecha) y `CERRAR_PALA` (cabina izquierda) del catálogo; en pantalla, consola y WSS se muestran como cabina.
 - Las llamadas a la API desde `localhost` las bloquea CORS (el servidor autoriza su propio origen). En GitHub Pages
   funcionan porque el origen `https://quetzali-vit.github.io` ya está autorizado para CONTROL.
 
