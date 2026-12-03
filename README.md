@@ -27,7 +27,7 @@ Dependencias: Bootstrap 5.3.3 y Bootstrap Icons 1.11.3 desde jsDelivr, con SRI. 
 | Girar como volante a la izquierda / derecha | Orugas izquierda / derecha | `GIRAR_IZQUIERDA` (3) / `GIRAR_DERECHA` (4) |
 | Parte de arriba lejos de ti / hacia ti | Avanzar / retroceder | `AVANZAR` (1) / `RETROCEDER` (2) |
 | Sacudir arriba / abajo | Subir / bajar brazo (pulso) | `SUBIR_BRAZO` (5) / `BAJAR_BRAZO` (6) |
-| Sacudir a la derecha / izquierda | Cabina derecha / izquierda (pulso). Envía `ABRIR_PALA` (7) / `CERRAR_PALA` (8), que son los únicos comandos del catálogo para esto | `ABRIR_PALA` (7) / `CERRAR_PALA` (8) |
+| Sacudir a la derecha / izquierda | Cabina derecha / izquierda (pulso) | `ABRIR_PALA` (7) / `CERRAR_PALA` (8), nombres exigidos por el catálogo de la API |
 | Teléfono recto (neutral) | Detener | `DETENER` (9) |
 | Sacar el teléfono de horizontal | Detener y desarmar | — |
 
@@ -89,7 +89,7 @@ Principios: **SRP** (cada clase una tarea), **OCP** (nuevas fuentes de sensores 
 | Umbral de sacudida | 3.5 m/s² | Sobre la gravedad (vertical o lateral); antes era 5 y costaba detectarlas |
 | Bloqueo tras sacudida | 800 ms | Incluye el frenado contrario, que no genera otra orden |
 | Pulso simulado | 500 ms | Después se envía DETENER |
-| `INVERTIR_GIRO`, `INVERTIR_INCLINACION`, `INVERTIR_PALA` | `false` | Si al probar en el teléfono un sentido sale al revés, se cambia aquí |
+| `INVERTIR_GIRO`, `INVERTIR_INCLINACION`, `INVERTIR_CABINA` | `false` | Si al probar en el teléfono un sentido sale al revés, se cambia aquí |
 
 ## Seguridad y estados
 

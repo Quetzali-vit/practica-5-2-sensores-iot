@@ -5,12 +5,6 @@
 // nombre que cada gesto quiere disparar.
 
 export const CONFIG = Object.freeze({
-  // Cómo se muestra cada comando en pantalla, consola y WSS. El comando que se
-  // envía a la API no cambia: solo la etiqueta. Cabina no existe en el catálogo.
-  ETIQUETAS_COMANDO: Object.freeze({
-    ABRIR_PALA: "cabina derecha",
-    CERRAR_PALA: "cabina izquierda",
-  }),
 
   API_BASE_URL: "https://quetzali-iot.duckdns.org",
   WS_BASE_URL: "wss://quetzali-iot.duckdns.org",
@@ -27,9 +21,15 @@ export const CONFIG = Object.freeze({
     derecha: "GIRAR_DERECHA",       // girar el volante a la derecha
     sacudirArriba: "SUBIR_BRAZO",   // sacudir hacia arriba: no existe SUBIR_PALA
     sacudirAbajo: "BAJAR_BRAZO",    // sacudir hacia abajo: no existe BAJAR_PALA
-    palaAbrir: "ABRIR_PALA",        // sacudir a la derecha
-    palaCerrar: "CERRAR_PALA",      // sacudir a la izquierda
+    cabinaDerecha: "ABRIR_PALA",    // sacudir a la derecha (nombre exigido por el catálogo de la API)
+    cabinaIzquierda: "CERRAR_PALA", // sacudir a la izquierda (nombre exigido por el catálogo de la API)
     detener: "DETENER",
+  }),
+
+  // Nombre para mostrar en pantalla, consola y WSS
+  ETIQUETAS_CABINA: Object.freeze({
+    cabinaDerecha: "cabina derecha",
+    cabinaIzquierda: "cabina izquierda",
   }),
 
   // Botones de un toque (no son movimiento): encender/apagar y sonido
@@ -50,14 +50,18 @@ export const CONFIG = Object.freeze({
   // Si al probar en el teléfono el sentido sale al revés, cambia el valor aquí
   INVERTIR_GIRO: false,
   INVERTIR_INCLINACION: false,
-  INVERTIR_PALA: false,
+  INVERTIR_CABINA: false,
 
   HTTP_TIMEOUT_MS: 8000,
   WS_RECONEXION_BASE_MS: 1000,
   WS_RECONEXION_MAX_MS: 15000,
 });
 
-/** Nombre para mostrar de un comando del catálogo (o el mismo nombre si no tiene etiqueta). */
+/**
+ * Nombre para mostrar de un comando del catálogo. Busca el gesto que usa ese nombre
+ * y devuelve su etiqueta; si no tiene, devuelve el nombre tal cual.
+ */
 export function etiquetaComando(nombre) {
-  return CONFIG.ETIQUETAS_COMANDO[nombre] ?? nombre;
+  const gesto = Object.keys(CONFIG.COMANDOS).find((g) => CONFIG.COMANDOS[g] === nombre);
+  return (gesto && CONFIG.ETIQUETAS_CABINA[gesto]) ?? nombre;
 }

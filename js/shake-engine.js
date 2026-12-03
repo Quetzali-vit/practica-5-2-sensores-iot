@@ -2,7 +2,7 @@
 // Puro: no toca el DOM ni la red.
 //
 // 1) GravityProjector: estima la gravedad y proyecta la aceleración lineal en dos
-//    ejes: vertical (arriba/abajo, brazo) y lateral (derecha/izquierda, pala).
+//    ejes: vertical (arriba/abajo, brazo) y lateral (derecha/izquierda, cabina).
 //    Sin gravedad fiable devuelve null y las sacudidas se deshabilitan.
 // 2) ShakeEngine: reconoce la PRIMERA fase de una sacudida. Al reconocerla bloquea
 //    todos los gestos durante BLOQUEO_SACUDIDA_MS, así que el frenado no genera otra orden.
@@ -85,7 +85,7 @@ export class ShakeEngine {
       if (vertical < -umbral) return this.#reconocer(t, "abajo");
     }
     if (esNumero(lateral)) {
-      const l = CONFIG.INVERTIR_PALA ? -lateral : lateral;
+      const l = CONFIG.INVERTIR_CABINA ? -lateral : lateral;
       if (l > umbral) return this.#reconocer(t, "derecha");
       if (l < -umbral) return this.#reconocer(t, "izquierda");
     }

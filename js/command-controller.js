@@ -16,8 +16,8 @@ import { CONFIG } from "./config.js";
 export const GESTO_SACUDIDA = Object.freeze({
   arriba: "sacudirArriba",
   abajo: "sacudirAbajo",
-  derecha: "palaAbrir",
-  izquierda: "palaCerrar",
+  derecha: "cabinaDerecha",
+  izquierda: "cabinaIzquierda",
 });
 
 export class CommandController {
@@ -94,7 +94,7 @@ export class CommandController {
     this.#enviar(gesto, t);
   }
 
-  /** Sacudida reconocida: pulso simulado. Arriba/abajo → brazo; derecha/izquierda → pala. */
+  /** Sacudida reconocida: pulso simulado. Arriba/abajo → brazo; derecha/izquierda → cabina. */
   procesarSacudida(sentido, t) {
     if (!this.#armado || this.#activo !== null) return;
     const gesto = GESTO_SACUDIDA[sentido];

@@ -4,6 +4,7 @@ import { CONFIG } from "../js/config.js";
 import { anguloVolante, VolanteEngine } from "../js/volante-engine.js";
 import { GravityProjector, ShakeEngine } from "../js/shake-engine.js";
 import { CommandController } from "../js/command-controller.js";
+import { etiquetaComando } from "../js/config.js";
 
 const resultados = [];
 function prueba(nombre, fn) {
@@ -148,7 +149,7 @@ prueba("gravedad fiable: aceleración en el eje de la gravedad es vertical", () 
   cerca(5, p.vertical, 0.05, "vertical");
 });
 
-prueba("aceleración a lo ancho de la pantalla es lateral (pala)", () => {
+prueba("aceleración a lo ancho de la pantalla es lateral (cabina)", () => {
   const g = new GravityProjector();
   g.procesar({ incluyeGravedad: gravedad(0), aceleracion: { x: 0, y: 0, z: 0 } });
   const p = g.procesar({ incluyeGravedad: gravedad(0), aceleracion: { x: 0, y: 6, z: 0 } });
@@ -190,7 +191,7 @@ prueba("tras el bloqueo (800 ms) se puede reconocer otra sacudida", () => {
   igual("abajo", s.procesar({ t: 850, vertical: -6 }));
 });
 
-prueba("sacudida lateral: derecha e izquierda (pala)", () => {
+prueba("sacudida lateral: derecha e izquierda (cabina)", () => {
   const d = new ShakeEngine();
   igual("derecha", d.procesar({ t: 0, lateral: 6 }));
   const i = new ShakeEngine();
@@ -289,7 +290,7 @@ prueba("quitar la habilitación desarma y manda DETENER una sola vez", () => {
   igual(false, c.armado);
 });
 
-prueba("sacudir a la derecha abre la pala; a la izquierda la cierra", () => {
+prueba("sacudir a la derecha envía cabina derecha; a la izquierda, cabina izquierda", () => {
   const { c, enviados } = armado();
   c.procesarSacudida("derecha", 100);
   igual("ABRIR_PALA", enviados[0]);
@@ -306,6 +307,12 @@ prueba("sacudida arriba envía SUBIR_BRAZO como pulso y el tick lo detiene", () 
   igual(0, detenidos.length, "aún dentro del pulso");
   c.tick(600);
   igual("pulso-terminado", detenidos[0]);
+});
+
+prueba("en pantalla y WSS el comando de cabina se llama cabina derecha / izquierda", () => {
+  igual("cabina derecha", etiquetaComando("ABRIR_PALA"));
+  igual("cabina izquierda", etiquetaComando("CERRAR_PALA"));
+  igual("AVANZAR", etiquetaComando("AVANZAR"), "los demás no cambian");
 });
 
 prueba("sin armar, una sacudida no envía nada", () => {

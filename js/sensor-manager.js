@@ -162,7 +162,7 @@ export class SimulatedSensorSource {
     if (campo === "inclinacion") this.#inclinacion = Number(valor);
   }
 
-  /** Simula una sacudida: arriba/abajo (brazo) o derecha/izquierda (pala). */
+  /** Simula una sacudida: arriba/abajo (brazo) o derecha/izquierda (cabina). */
   sacudir(sentido) {
     this.#sacudida = { sentido, hasta: performance.now() + 150 };
   }
