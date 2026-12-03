@@ -36,7 +36,7 @@ export const CONFIG = Object.freeze({
   ZONA_INCLINACION_GRADOS: 20,    // inclinación antes de avanzar/retroceder
   HISTERESIS_GRADOS: 3,
   ESTABILIDAD_MS: 250,
-  UMBRAL_SACUDIDA_MS2: 5,
+  UMBRAL_SACUDIDA_MS2: 3.5,       // antes 5: con 5 costaba detectar las sacudidas
   BLOQUEO_SACUDIDA_MS: 800,
   PULSO_SIMULADO_MS: 500,
   FILTRO_GRAVEDAD: 0.9,           // paso bajo para estimar la gravedad

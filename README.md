@@ -86,7 +86,7 @@ Principios: **SRP** (cada clase una tarea), **OCP** (nuevas fuentes de sensores 
 | Zona de inclinación | 20° | Antes de avanzar/retroceder |
 | Histéresis | 3° | Un gesto activo no se corta por una oscilación pequeña |
 | Estabilidad | 250 ms | Un gesto debe sostenerse antes de enviarse |
-| Umbral de sacudida | 5 m/s² | Sobre la gravedad (vertical o lateral) |
+| Umbral de sacudida | 3.5 m/s² | Sobre la gravedad (vertical o lateral); antes era 5 y costaba detectarlas |
 | Bloqueo tras sacudida | 800 ms | Incluye el frenado contrario, que no genera otra orden |
 | Pulso simulado | 500 ms | Después se envía DETENER |
 | `INVERTIR_GIRO`, `INVERTIR_INCLINACION`, `INVERTIR_PALA` | `false` | Si al probar en el teléfono un sentido sale al revés, se cambia aquí |

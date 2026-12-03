@@ -197,10 +197,11 @@ prueba("sacudida lateral: derecha e izquierda (pala)", () => {
   igual("izquierda", i.procesar({ t: 0, lateral: -6 }));
 });
 
-prueba("por debajo del umbral (5 m/s²) no hay sacudida", () => {
+prueba("por debajo del umbral no hay sacudida", () => {
   const s = new ShakeEngine();
-  igual(null, s.procesar({ t: 0, vertical: 4.9, lateral: 4.9 }));
-  igual(null, s.procesar({ t: 10, vertical: -4.9, lateral: -4.9 }));
+  const bajo = CONFIG.UMBRAL_SACUDIDA_MS2 - 0.1;
+  igual(null, s.procesar({ t: 0, vertical: bajo, lateral: bajo }));
+  igual(null, s.procesar({ t: 10, vertical: -bajo, lateral: -bajo }));
   igual(null, s.procesar({ t: 20, vertical: null, lateral: null }));
 });
 
