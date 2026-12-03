@@ -5,6 +5,13 @@
 // nombre que cada gesto quiere disparar.
 
 export const CONFIG = Object.freeze({
+  // Cómo se muestra cada comando en pantalla, consola y WSS. El comando que se
+  // envía a la API no cambia: solo la etiqueta. Cabina no existe en el catálogo.
+  ETIQUETAS_COMANDO: Object.freeze({
+    ABRIR_PALA: "cabina derecha",
+    CERRAR_PALA: "cabina izquierda",
+  }),
+
   API_BASE_URL: "https://quetzali-iot.duckdns.org",
   WS_BASE_URL: "wss://quetzali-iot.duckdns.org",
   VEHICLE_ID_POR_DEFECTO: 1,
@@ -49,3 +56,8 @@ export const CONFIG = Object.freeze({
   WS_RECONEXION_BASE_MS: 1000,
   WS_RECONEXION_MAX_MS: 15000,
 });
+
+/** Nombre para mostrar de un comando del catálogo (o el mismo nombre si no tiene etiqueta). */
+export function etiquetaComando(nombre) {
+  return CONFIG.ETIQUETAS_COMANDO[nombre] ?? nombre;
+}

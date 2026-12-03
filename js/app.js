@@ -4,7 +4,7 @@
 // Control: el teléfono horizontal funciona como volante. No hay botón para mover:
 // mientras los sensores estén activos, calibrados y el teléfono esté horizontal, el
 // árbitro obedece al teléfono. Si deja de estar horizontal, se detiene.
-import { CONFIG } from "./config.js";
+import { CONFIG, etiquetaComando } from "./config.js";
 import { SensorManager, SimulatedSensorSource, ESTADO_SENSOR } from "./sensor-manager.js";
 import { VolanteEngine } from "./volante-engine.js";
 import { GravityProjector, ShakeEngine } from "./shake-engine.js";
@@ -221,8 +221,8 @@ export class App {
   // =================================================================
   async #enviar(nombre, gesto) {
     if (this.#ui.modo !== "enviar") {
-      this.#ui.pintarGesto(gesto, `${nombre} (local, no enviado)`);
-      this.#ui.log(`Local: se habría enviado ${nombre}. Cambia a «Enviar al carrito» para mandarlo.`);
+      this.#ui.pintarGesto(gesto, `${etiquetaComando(nombre)} (local, no enviado)`);
+      this.#ui.log(`Local: se habría enviado ${etiquetaComando(nombre)}. Cambia a «Enviar al carrito» para mandarlo.`);
       return;
     }
     if (!this.#api.conSesion) {
@@ -232,7 +232,7 @@ export class App {
     }
     const codigo = this.#catalogo.get(nombre);
     if (codigo === undefined) {
-      this.#ui.log(`«${nombre}» no está en el catálogo de la unidad: no se envía.`, "aviso");
+      this.#ui.log(`«${etiquetaComando(nombre)}» no está en el catálogo de la unidad: no se envía.`, "aviso");
       return this.#arbitro.desarmar("sin-comando");
     }
     if (this.#enVuelo) {
@@ -240,16 +240,16 @@ export class App {
       return;
     }
     this.#enVuelo = true;
-    this.#ui.pintarGesto(gesto, nombre);
+    this.#ui.pintarGesto(gesto, etiquetaComando(nombre));
     this.#ui.pintarHttp("Enviando…");
     this.#pintarEstado();
     try {
       await this.#api.enviarComando(this.#idVehiculo, codigo);
-      this.#ui.pintarHttp(`Aceptado por la API (${nombre}, código ${codigo})`, "ok");
-      this.#ui.log(`Solicitud aceptada por la API: ${nombre} (código ${codigo}). Espera el evento WSS.`, "ok");
+      this.#ui.pintarHttp(`Aceptado por la API (${etiquetaComando(nombre)}, código ${codigo})`, "ok");
+      this.#ui.log(`Solicitud aceptada por la API: ${etiquetaComando(nombre)} (código ${codigo}). Espera el evento WSS.`, "ok");
     } catch (error) {
       this.#ui.pintarHttp(`Error: ${error.message}`, "error");
-      this.#ui.log(`No se envió ${nombre}: ${error.message}`, "error");
+      this.#ui.log(`No se envió ${etiquetaComando(nombre)}: ${error.message}`, "error");
       this.#arbitro.desarmar("error-http");
       this.#marcarError(true);
     } finally {
@@ -358,7 +358,7 @@ export class App {
     if (evento.evento === "pong") return;
     const cuando = evento.timestamp ? new Date(evento.timestamp).toLocaleTimeString("es-MX") : "";
     const texto = evento.evento === "movimiento"
-      ? `Evento movimiento: ${evento.comando ?? "?"} (código ${evento.codigo ?? "?"}) ${cuando}`
+      ? `Evento movimiento: ${etiquetaComando(evento.comando) ?? "?"} (código ${evento.codigo ?? "?"}) ${cuando}`
       : `Evento ${evento.evento}${evento.mensaje ? `: ${evento.mensaje}` : ""}`;
     this.#ui.pintarWss(texto);
     this.#ui.log(`WSS → ${texto}`);
