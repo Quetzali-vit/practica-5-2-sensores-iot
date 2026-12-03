@@ -1,0 +1,244 @@
+/* Práctica 5.2 · Electrónica sensorial para IoT
+   Diseño móvil primero; en escritorio las columnas se acomodan a dos lados. */
+
+:root {
+  --fondo: #0b1220;
+  --panel: #111a2c;
+  --borde: #26324a;
+  --texto: #e7edf7;
+  --texto-suave: #a9b6cc;
+  --acento: #22d3ee;
+  --ok: #34d399;
+  --aviso: #fbbf24;
+  --error: #f87171;
+  --foco: #facc15;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --fondo: #f4f7fb;
+    --panel: #ffffff;
+    --borde: #cfd8e6;
+    --texto: #0f172a;
+    --texto-suave: #475569;
+    --acento: #0e7490;
+    --ok: #047857;
+    --aviso: #92400e;
+    --error: #b91c1c;
+    --foco: #854d0e;
+  }
+}
+
+body {
+  background: var(--fondo);
+  color: var(--texto);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+.text-secondary { color: var(--texto-suave) !important; }
+
+/* Foco visible en todo lo interactivo */
+:focus-visible {
+  outline: 3px solid var(--foco);
+  outline-offset: 2px;
+}
+
+.skip {
+  position: absolute;
+  left: 8px;
+  top: -40px;
+}
+.skip:focus { top: 8px; z-index: 10; background: var(--panel); padding: 6px 10px; }
+
+.cabecera {
+  border-bottom: 1px solid var(--borde);
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--borde);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: .8rem;
+  background: var(--panel);
+}
+.chip[data-tono="ok"] { border-color: var(--ok); }
+.chip[data-tono="aviso"] { border-color: var(--aviso); }
+.chip[data-tono="error"] { border-color: var(--error); }
+.chip b { font-weight: 600; }
+
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--borde);
+  border-radius: 14px;
+  padding: 16px;
+}
+.panel-titulo {
+  margin-bottom: 12px;
+  color: var(--acento);
+  letter-spacing: .02em;
+}
+
+/* ----- Teléfono en perspectiva ----- */
+.escena {
+  perspective: 700px;
+  display: flex;
+  justify-content: center;
+  padding: 8px 0 4px;
+}
+.telefono {
+  width: 150px;
+  height: 260px;
+  border-radius: 22px;
+  border: 4px solid var(--texto-suave);
+  background: linear-gradient(160deg, #1e293b, #0f172a);
+  transform-style: preserve-3d;
+  transition: transform .12s linear;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 10px 30px rgb(0 0 0 / .35);
+}
+.telefono[data-estado="activo"] { border-color: var(--acento); }
+.telefono[data-estado="error"] { border-color: var(--error); }
+.pantalla {
+  width: 118px;
+  height: 214px;
+  border-radius: 14px;
+  background: #020617;
+  display: grid;
+  place-items: center;
+  padding: 8px;
+  text-align: center;
+  color: var(--texto);
+  font-size: .85rem;
+  font-weight: 600;
+}
+
+.brujula-caja {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
+}
+.brujula {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  border: 2px solid var(--borde);
+  position: relative;
+  flex: 0 0 auto;
+  transition: transform .12s linear;
+}
+.aguja {
+  position: absolute;
+  left: 50%;
+  top: 6px;
+  width: 4px;
+  height: 22px;
+  margin-left: -2px;
+  border-radius: 2px;
+  background: var(--acento);
+}
+
+.lecturas {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 12px;
+  margin: 12px 0 8px;
+  font-size: .9rem;
+}
+.lecturas div { display: flex; justify-content: space-between; border-bottom: 1px dashed var(--borde); padding-bottom: 2px; }
+.lecturas dt { font-weight: 500; color: var(--texto-suave); }
+.lecturas dd { margin: 0; font-variant-numeric: tabular-nums; font-weight: 600; }
+
+/* ----- Botones de control ----- */
+.btn-habilitar {
+  border: 2px solid var(--acento);
+  color: var(--texto);
+  background: transparent;
+  min-height: 56px;
+  touch-action: none;       /* evita el desplazamiento mientras se mantiene */
+  user-select: none;
+  -webkit-user-select: none;
+}
+.btn-habilitar.activo { background: var(--acento); color: #04111a; }
+.btn-habilitar:disabled { opacity: .5; }
+
+#btn-detener {
+  min-height: 64px;
+  font-weight: 700;
+  letter-spacing: .04em;
+}
+
+.mecanismos button {
+  min-height: 48px;
+  min-width: 120px;
+  touch-action: none;
+  user-select: none;
+}
+
+.estado-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 8px 12px;
+  margin: 12px 0 0;
+  font-size: .9rem;
+}
+.estado-grid div { border: 1px solid var(--borde); border-radius: 10px; padding: 8px 10px; }
+.estado-grid dt { color: var(--texto-suave); font-size: .8rem; }
+.estado-grid dd { margin: 0; font-weight: 600; word-break: break-word; }
+
+.badge[data-estado="desarmado"] { background: #475569; }
+.badge[data-estado="local"] { background: #0e7490; }
+.badge[data-estado="armado"] { background: var(--ok); color: #04111a; }
+.badge[data-estado="enviando"] { background: var(--aviso); color: #1c1200; }
+.badge[data-estado="error"] { background: var(--error); }
+
+/* ----- Consola con hora ----- */
+.consola {
+  list-style: none;
+  margin: 0;
+  padding: 8px;
+  height: 260px;
+  overflow-y: auto;
+  border: 1px solid var(--borde);
+  border-radius: 10px;
+  background: #020617;
+  color: #d1dbea;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: .8rem;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) .consola { background: #f8fafc; color: #0f172a; }
+}
+.consola li { padding: 2px 0; }
+.consola time { color: var(--texto-suave); margin-right: 4px; }
+.consola li[data-tono="ok"] span { color: var(--ok); }
+.consola li[data-tono="aviso"] span { color: var(--aviso); }
+.consola li[data-tono="error"] span { color: var(--error); }
+
+.simulador {
+  border: 1px dashed var(--acento);
+  border-radius: 10px;
+  padding: 10px;
+}
+
+/* ----- Escritorio: dos columnas ----- */
+@media (min-width: 992px) {
+  .telefono { width: 180px; height: 310px; }
+  .pantalla { width: 142px; height: 258px; }
+}
+
+@media (max-width: 380px) {
+  .lecturas { grid-template-columns: 1fr; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .telefono, .brujula { transition: none; }
+}
