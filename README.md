@@ -1,8 +1,8 @@
 # Práctica 5.2 · Electrónica sensorial para IoT
 
-Aplicación web **independiente** que interpreta la inclinación, la rotación y la sacudida del teléfono
-(giroscopio y acelerómetro) para controlar la excavadora IoT a través de la API FastAPI en AWS
-(REST + WSS, base de datos MySQL en Amazon RDS).
+Aplicación web **independiente** que usa el teléfono como **volante**: girar, inclinar y sacudir el
+teléfono (sensores de movimiento) mueve la excavadora IoT a través de la API FastAPI en AWS
+(REST + WSS, base de datos MySQL en Amazon RDS). **No se toca ningún botón para mover.**
 
 - Página publicada (HTTPS, GitHub Pages): https://quetzali-vit.github.io/practica-5-2-sensores-iot/
 - Repositorio: https://github.com/Quetzali-vit/practica-5-2-sensores-iot
@@ -12,47 +12,64 @@ Aplicación web **independiente** que interpreta la inclinación, la rotación y
 
 ## Ejecutar
 
-- Sin teléfono: abre la página con un servidor local sin caché (`py pruebas/servidor_sin_cache.py 5530`)
-  y usa el **simulador de escritorio** (solo local).
 - Con teléfono: abre la URL HTTPS publicada en el navegador del teléfono (Android/Chrome o iOS/Safari),
-  pulsa **Activar sensores** (iOS pide permiso en ese momento) y **Calibrar** con el teléfono quieto.
-- Pruebas unitarias: abre `pruebas/pruebas.html` en el navegador (no necesitan sensores ni red).
+  pulsa **Activar sensores** (iOS pide permiso en ese momento), pon el teléfono **horizontal, como volante**,
+  quieto, y pulsa **Calibrar**. Después solo hay que mover el teléfono.
+- Sin teléfono: `py pruebas/servidor_sin_cache.py 5530` y usa el **simulador de escritorio** (solo local).
+- Pruebas unitarias: abre `pruebas/pruebas.html` (36 pruebas, sin sensores ni red).
 
 Dependencias: Bootstrap 5.3.3 y Bootstrap Icons 1.11.3 desde jsDelivr, con SRI. Sin frameworks.
+
+## Cómo se controla
+
+| Movimiento del teléfono (horizontal) | Acción | Comando del catálogo |
+|---|---|---|
+| Girar como volante a la izquierda / derecha | Orugas izquierda / derecha | `GIRAR_IZQUIERDA` (3) / `GIRAR_DERECHA` (4) |
+| Parte de arriba lejos de ti / hacia ti | Avanzar / retroceder | `AVANZAR` (1) / `RETROCEDER` (2) |
+| Sacudir arriba / abajo | Subir / bajar brazo (pulso) | `SUBIR_BRAZO` (5) / `BAJAR_BRAZO` (6) |
+| Sacudir a la derecha / izquierda | Abrir / cerrar pala (pulso) | `ABRIR_PALA` (7) / `CERRAR_PALA` (8) |
+| Teléfono recto (neutral) | Detener | `DETENER` (9) |
+| Sacar el teléfono de horizontal | Detener y desarmar | — |
+
+Botones de **un toque** (no mueven el carrito y no son gestos): **Encender / apagar** (`ENCENDER_APAGAR`) y
+**Sonido** (`SONIDO`). El botón rojo **DETENER** (y la tecla Esc) siempre están disponibles.
+
+Códigos: **no se escriben a mano**. La aplicación lee `GET /vehiculos/{id}/comandos` (catálogo real, en vivo)
+y busca cada nombre. Si un comando no existe en el catálogo, ese gesto queda bloqueado y la consola lo dice.
 
 ## Estructura
 
 ```
-index.html              Estructura, favicon, créditos
+index.html              Estructura, guía visual «cómo sostener el teléfono», créditos
 css/styles.css          Diseño móvil primero; escritorio en dos columnas
 js/
-  config.js             Configuración pública y umbrales (sin claves)
+  config.js             Configuración pública, comandos y umbrales (sin claves)
   sensor-manager.js     Sensores reales (DeviceOrientation/Motion) y simulador de escritorio
-  orientation-engine.js Inclinación y rotación relativas al neutral (puro)
-  shake-engine.js       Gravedad, proyección vertical y sacudidas (puro)
+  volante-engine.js     Giro e inclinación del volante, estabilidad, histéresis (puro)
+  shake-engine.js       Gravedad, proyección vertical/lateral y sacudidas (puro)
   command-controller.js Árbitro: una orden por transición, DETENER, desarme (puro)
   api-client.js         Cliente REST (Fetch, timeout, token, errores)
   ws-client.js          Cliente WSS (reconexión con espera creciente)
   ui.js                 Vista: lecturas, estados, consola con hora (textContent)
   app.js                Clase App: conecta sensores → motores → árbitro → API/WSS → vista
 pruebas/
-  pruebas.html/.js      25 pruebas unitarias con muestras sintéticas
+  pruebas.html/.js      36 pruebas unitarias con muestras sintéticas
   servidor_sin_cache.py Servidor local para probar sin caché
 ```
 
-Los motores de gesto (`orientation-engine`, `shake-engine`, `command-controller`) **no** usan el DOM ni la red:
-reciben muestras y devuelven candidatos de comando. Por eso se prueban con muestras sintéticas.
+Los motores (`volante-engine`, `shake-engine`, `command-controller`) **no** usan el DOM ni la red: reciben
+muestras y devuelven gestos. Por eso se prueban con muestras sintéticas.
 
 ## Diseño orientado a objetos
 
 | Clase | Responsabilidad |
 |---|---|
 | `SensorManager` / `SimulatedSensorSource` | Fuente de muestras (mismo contrato). Principio de sustitución. |
-| `NormalizadorOrientacion` | Gira los ejes según la orientación de pantalla. |
-| `OrientationEngine` | Zona muerta, histéresis y estabilidad de la orientación. |
-| `GravityProjector` | Estima la gravedad y proyecta la aceleración sobre el eje vertical. |
-| `ShakeEngine` | Reconoce la primera fase de una sacudida y la bloquea. |
-| `CommandController` | Decide cuándo sale una orden, DETENER, conflicto y rearme. |
+| `NormalizadorOrientacion` | Gira los ejes según la orientación de pantalla (solo para mostrar lecturas). |
+| `VolanteEngine` | Giro e inclinación desde la gravedad; zona muerta, histéresis y estabilidad. |
+| `GravityProjector` | Estima la gravedad y proyecta la aceleración en el eje vertical y en el lateral. |
+| `ShakeEngine` | Reconoce la primera fase de una sacudida y la bloquea 800 ms. |
+| `CommandController` | Decide cuándo sale una orden, DETENER, conflicto, pulso y desarme. |
 | `ApiClient`, `TokenStore`, `ErrorApi` | Contrato REST y sesión en `sessionStorage`. |
 | `WsClient` | Sesión WSS del vehículo, filtrada por unidad. |
 | `Ui` | Solo muestra y reenvía clics a `App`. |
@@ -61,50 +78,30 @@ reciben muestras y devuelven candidatos de comando. Por eso se prueban con muest
 Principios: **SRP** (cada clase una tarea), **OCP** (nuevas fuentes de sensores o gestos sin tocar el árbitro),
 **DIP** (el árbitro recibe callbacks, no conoce la red) y encapsulamiento con campos privados `#`.
 
-## Gestos, códigos y umbrales
+## Umbrales (`js/config.js`)
 
-Códigos: **no se escriben a mano**. La aplicación lee `GET /vehiculos/{id}/comandos` (catálogo real, en vivo) y busca
-cada nombre. La tabla siguiente son los códigos del respaldo de la base de datos del backend para la unidad 1
-(referencia; si el catálogo en vivo cambia, manda el catálogo en vivo):
-
-| Gesto del teléfono | Acción | Comando del catálogo | Estado |
-|---|---|---|---|
-| Inclinar hacia adelante (beta +) | Avanzar | `AVANZAR` (código 1) | Activo |
-| Inclinar hacia atrás (beta −) | Retroceder | `RETROCEDER` (código 2) | Activo |
-| Inclinar a la izquierda (gamma −) | Giro de orugas izquierda | `GIRAR_IZQUIERDA` (código 3) | Activo |
-| Inclinar a la derecha (gamma +) | Giro de orugas derecha | `GIRAR_DERECHA` (código 4) | Activo |
-| Rotar a la izquierda (alpha −) | Giro de cabina izquierda | — | **Bloqueado**: no existe en el catálogo |
-| Rotar a la derecha (alpha +) | Giro de cabina derecha | — | **Bloqueado**: no existe en el catálogo |
-| Sacudir hacia arriba | Subir pala | `SUBIR_BRAZO` (código 5) | Usa el brazo: no existe `SUBIR_PALA` |
-| Sacudir hacia abajo | Bajar pala | `BAJAR_BRAZO` (código 6) | Usa el brazo: no existe `BAJAR_PALA` |
-| Regresar a neutral | Detener | `DETENER` (código 9) | Activo |
-| Botón mantenido «Abrir pala» / «Cerrar pala» | Pala | `ABRIR_PALA` (7) / `CERRAR_PALA` (8) | Activo |
-
-Umbrales iniciales (`js/config.js`, ajustables con pruebas en el teléfono):
-
-| Parámetro | Valor |
-|---|---|
-| Zona muerta orugas | 10° |
-| Zona muerta cabina | 15° |
-| Histéresis | 3° |
-| Estabilidad | 250 ms |
-| Umbral de sacudida | 5 m/s² |
-| Ventana de la sacudida | 100–300 ms (la primera fase se reconoce al superar el umbral) |
-| Bloqueo tras sacudida | 800 ms (incluye el frenado contrario, que no genera otra orden) |
-| Pulso simulado | 500 ms (después se envía DETENER) |
-
-Si el catálogo de una unidad no tiene un comando, el gesto queda **bloqueado** y la consola lo dice. Nunca se
-envía un código inventado.
+| Parámetro | Valor | Qué hace |
+|---|---|---|
+| Zona de giro del volante | 15° | Antes de girar |
+| Zona de inclinación | 20° | Antes de avanzar/retroceder |
+| Histéresis | 3° | Un gesto activo no se corta por una oscilación pequeña |
+| Estabilidad | 250 ms | Un gesto debe sostenerse antes de enviarse |
+| Umbral de sacudida | 5 m/s² | Sobre la gravedad (vertical o lateral) |
+| Bloqueo tras sacudida | 800 ms | Incluye el frenado contrario, que no genera otra orden |
+| Pulso simulado | 500 ms | Después se envía DETENER |
+| `INVERTIR_GIRO`, `INVERTIR_INCLINACION`, `INVERTIR_PALA` | `false` | Si al probar en el teléfono un sentido sale al revés, se cambia aquí |
 
 ## Seguridad y estados
 
-- Estados: **DESARMADO** (sin sensores, sin calibrar o sin habilitación), **LOCAL** (interpreta pero no envía),
-  **ARMADO** (modo Enviar, con sesión y habilitación), **ENVIANDO** y **ERROR**.
+- Estados: **DESARMADO** (sin sensores, sin calibrar o sin armar), **LOCAL** (interpreta pero no envía),
+  **ARMADO** (modo Enviar, con sesión), **ENVIANDO** y **ERROR**.
 - Inicia **desarmado** y en **modo local**. El modo Enviar requiere sesión iniciada.
-- Habilitación **mantenida**: al soltar, perder sensores, cambiar de modo o fallar la red se desarma y se envía DETENER si la API responde.
-- **Neutral** o **conflicto** (inclinar y rotar a la vez) o **dato inválido** → DETENER.
+- **Sin botón de movimiento**: el control queda habilitado mientras los sensores están activos, el teléfono
+  está calibrado y **horizontal**. Si lo sacas de horizontal, pierdes sensores o cambias de modo, se desarma y
+  se envía DETENER. Para volver a armar hace falta regresar a neutral.
+- Un solo movimiento a la vez: giro e inclinación a la vez es **conflicto** → DETENER.
 - Una orden por **transición**, no por muestra. DETENER manual limitado a una petición cada 300 ms.
-- Sin gravedad fiable las sacudidas se deshabilitan (no se habilita nada con datos inválidos).
+- Sin gravedad fiable las sacudidas y el volante se deshabilitan (no se habilita nada con datos inválidos).
 - Sin token no se envía nada. El token vive solo en `sessionStorage` de la pestaña.
 - Sin claves AWS, RDS ni tokens privilegiados en el código. Mensajes remotos con `textContent`.
 - Ojo: el movimiento físico **no** se confirma con esta aplicación. Un comando aceptado por la API es una
@@ -112,38 +109,37 @@ envía un código inventado.
 
 ## Compatibilidad
 
-- Android (Chrome): `DeviceOrientationEvent` y `DeviceMotionEvent` sin permiso especial en la mayoría de versiones.
+- Android (Chrome): `DeviceMotionEvent` sin permiso especial en la mayoría de versiones.
 - iOS (Safari 13+): requiere `requestPermission` desde un botón; la aplicación lo pide al pulsar **Activar sensores**.
 - HTTPS obligatorio (GitHub Pages cumple). En HTTP los sensores no están disponibles y la app lo indica.
 - Escritorio: sin sensores; el simulador permite probar la lógica.
 
 ## Pruebas
 
-`pruebas/pruebas.html` ejecuta 25 pruebas con muestras sintéticas: neutral, límites de zona muerta,
-histéresis, cruce 359°/0°, conflicto, valores `null`/`NaN`, sacudida con frenado, bloqueo de 800 ms, gravedad
-fiable y no contaminada por una sacudida, árbitro (una orden por transición, DETENER, desarme, pulso).
+`pruebas/pruebas.html` ejecuta 36 pruebas con muestras sintéticas: ángulos del volante, teléfono de pie
+(inválido), calibración relativa, estabilidad de 250 ms, histéresis, conflicto, gravedad vertical y lateral,
+sacudidas con frenado y bloqueo de 800 ms, árbitro (una orden por transición, DETENER, desarme, pulso).
 
 Pruebas que **no** se hicieron en esta versión y quedan pendientes (requieren hardware o cuenta):
 
-- Prueba con un teléfono físico real (lecturas, signos, calibración, sacudidas).
-- Cliente WSS externo en Postman (paso 1.4 y 8.x): conectar y ver el evento de cada comando.
+- Prueba con un teléfono físico real: el sentido de giro e inclinación (ajustar `INVERTIR_*` si sale al revés),
+  la calibración y las sacudidas laterales. El simulador confirma la lógica, no el sensor.
+- Cliente WSS externo en Postman: conectar y ver el evento de cada comando.
 - Envío real de comandos desde GitHub Pages con sesión iniciada (verificado solo con API simulada).
+
+## Bloqueos documentados
+
+- No existe `SUBIR_PALA` / `BAJAR_PALA` en el catálogo. Se usa `SUBIR_BRAZO` / `BAJAR_BRAZO` como más cercano.
+  Confirmar con el profesor si debe ser pala o brazo.
+- No existe comando de giro de cabina. El control de cabina no forma parte de esta versión (el volante gira las orugas).
+- Las llamadas a la API desde `localhost` las bloquea CORS (el servidor autoriza su propio origen). En GitHub Pages
+  funcionan porque el origen `https://quetzali-vit.github.io` ya está autorizado para CONTROL.
 
 ## Integración futura con CONTROL (sin modificarlo ahora)
 
-1. `orientation-engine.js`, `shake-engine.js` y `command-controller.js` no dependen del DOM ni de la red:
+1. `volante-engine.js`, `shake-engine.js` y `command-controller.js` no dependen del DOM ni de la red:
    se copian o se importan tal cual.
 2. El adaptador de CONTROL (`AdaptadorCoordinador`) recibe nombres de comando y los envía con el mismo
    coordinador que usan el joystick y los botones. No se duplican contratos REST.
 3. Selección exclusiva de fuente de control: al activar el teléfono se desactivan joystick y gestos de cámara,
    y se manda STOP al cambiar de fuente.
-4. Gestos de cabina: cuando el catálogo tenga un comando para girar la cabina, basta con poner su nombre en
-   `CONFIG.COMANDOS.cabinaIzquierda` / `cabinaDerecha`.
-
-## Bloqueos documentados (paso 1.5)
-
-- No existe `SUBIR_PALA` / `BAJAR_PALA` en el catálogo. Se usa `SUBIR_BRAZO` / `BAJAR_BRAZO` como más cercano.
-  Confirmar con el profesor si debe ser pala o brazo.
-- No existe comando de giro de cabina: esos dos gestos quedan bloqueados.
-- Las llamadas a la API desde `localhost` las bloquea CORS (el servidor autoriza su propio origen). En GitHub Pages
-  funcionan porque el origen `https://quetzali-vit.github.io` ya está autorizado para CONTROL.

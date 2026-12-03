@@ -1,10 +1,14 @@
 // Punto de entrada. La clase App conecta sensores, motores, árbitro, API, WSS y
 // la interfaz. Los motores no conocen el DOM ni la red; la red no conoce los sensores.
+//
+// Control: el teléfono horizontal funciona como volante. No hay botón para mover:
+// mientras los sensores estén activos, calibrados y el teléfono esté horizontal, el
+// árbitro obedece al teléfono. Si deja de estar horizontal, se detiene.
 import { CONFIG } from "./config.js";
 import { SensorManager, SimulatedSensorSource, ESTADO_SENSOR } from "./sensor-manager.js";
-import { OrientationEngine } from "./orientation-engine.js";
+import { VolanteEngine } from "./volante-engine.js";
 import { GravityProjector, ShakeEngine } from "./shake-engine.js";
-import { CommandController } from "./command-controller.js";
+import { CommandController, GESTO_SACUDIDA } from "./command-controller.js";
 import { ApiClient, ErrorApi, TokenStore } from "./api-client.js";
 import { WsClient } from "./ws-client.js";
 import { Ui } from "./ui.js";
@@ -16,17 +20,18 @@ export class App {
   #sensores;
   #simulador;
   #fuente = null;              // SensorManager o SimulatedSensorSource activo
-  #orientacion = new OrientationEngine();
+  #volante = new VolanteEngine();
   #gravedad = new GravityProjector();
   #sacudida = new ShakeEngine();
   #arbitro;
   #catalogo = new Map();       // nombre → codigo (catálogo real de la unidad)
   #idVehiculo = CONFIG.VEHICLE_ID_POR_DEFECTO;
-  #habilitado = false;
   #enVuelo = false;            // hay una solicitud HTTP pendiente
+  #errorActivo = false;
   #ultimaMuestra = 0;
   #ultimoDetener = 0;
   #sinGravedadAvisado = false;
+  #ultimaGravedad = null;      // gravedad usada por el volante en la última muestra
   #correo = "";
 
   constructor() {
@@ -35,12 +40,11 @@ export class App {
       onActivar: () => this.#alternarSensores(),
       onCalibrar: () => this.#calibrar(),
       onSimular: () => this.#alternarSimulador(),
-      onHabilitar: (activo) => this.#habilitar(activo),
       onDetener: () => this.#detenerManual(),
       onModo: () => this.#pintarEstado(),
       onLogin: (correo, contrasena) => this.#iniciarSesion(correo, contrasena),
       onSalir: () => this.#cerrarSesion(),
-      onMecanismo: (nombre, activo) => this.#mecanismo(nombre, activo),
+      onBoton: (nombre) => this.#pulsarBoton(nombre),
     });
     this.#sensores = new SensorManager({
       onMuestra: (m) => this.#procesarMuestra(m),
@@ -69,8 +73,9 @@ export class App {
     this.#ui.log("Aplicación lista. Modo local por defecto: nada se envía al carrito.");
     if (window.matchMedia("(pointer: fine)").matches) this.#ui.mostrarSimulador(true);
     this.#diagnostico();
+    this.#pintarBotonesUnicos();
     if (this.#api.conSesion) await this.#cargarSesion();
-    else this.#pintarMecanismos();
+    this.#conectarControlesSimulador();
   }
 
   // =================================================================
@@ -92,7 +97,7 @@ export class App {
     this.#sensores.start();
     this.#vigilarDatos();
     this.#ui.setBotonesActivar(true);
-    this.#ui.log(`Sensores activados (permiso: ${permiso}). Calibra con el teléfono en posición neutral.`);
+    this.#ui.log(`Sensores activados (permiso: ${permiso}). Pon el teléfono horizontal como volante y calibra.`);
   }
 
   #alternarSimulador() {
@@ -101,7 +106,6 @@ export class App {
     this.#fuente = this.#simulador;
     this.#simulador.start();
     this.#ui.setBotonesActivar(true);
-    this.#conectarControlesSimulador();
     this.#ui.log("SIMULADOR de escritorio activo (local). No son sensores reales del teléfono.", "aviso");
   }
 
@@ -109,14 +113,12 @@ export class App {
     this.#fuente?.stop();
     this.#fuente = null;
     this.#arbitro.desarmar("sensores-apagados");
-    this.#habilitado = false;
-    this.#orientacion.reiniciar();
+    this.#volante.reiniciar();
     this.#gravedad.reiniciar();
     this.#sacudida.reiniciar();
     this.#ui.setBotonesActivar(false);
     this.#ui.pintarSensores(ESTADO_SENSOR.DESACTIVADO);
     this.#ui.pintarSinDatos();
-    this.#ui.setHabilitarPermitido(false);
     this.#ui.pintarGesto("—");
     this.#ui.log("Sensores desactivados. Se detuvo cualquier movimiento.");
     this.#pintarEstado();
@@ -125,7 +127,7 @@ export class App {
   #sensorCambio(estado, detalle = "") {
     this.#ui.pintarSensores(estado, detalle);
     if (estado === ESTADO_SENSOR.DENEGADO) this.#ui.log("Permiso de sensores denegado. Revisa la configuración del navegador.", "error");
-    if (estado === ESTADO_SENSOR.SIN_API) this.#ui.log("Este navegador no tiene sensores de orientación.", "error");
+    if (estado === ESTADO_SENSOR.SIN_API) this.#ui.log("Este navegador no tiene sensores de movimiento.", "error");
     if (estado === ESTADO_SENSOR.NO_HTTPS) this.#ui.log("Abre la página en HTTPS (GitHub Pages) para usar los sensores.", "error");
     this.#pintarEstado();
   }
@@ -140,81 +142,79 @@ export class App {
     }, 3000);
   }
 
+  /** Captura el neutral: teléfono horizontal y quieto. */
   #calibrar() {
-    const m = this.#ultimaMuestraDatos;
-    if (!m) return this.#ui.log("Aún no hay lecturas para calibrar.", "aviso");
-    this.#orientacion.calibrar(m);
-    this.#ui.setHabilitarPermitido(true);
-    this.#ui.log(`Neutral capturado: alpha ${m.alpha.toFixed(0)}°, beta ${m.beta.toFixed(0)}°, gamma ${m.gamma.toFixed(0)}°.`, "ok");
+    const gravedad = this.#ultimaGravedad;
+    if (!gravedad) return this.#ui.log("Aún no hay lecturas de aceleración. Espera un segundo.", "aviso");
+    if (!this.#volante.calibrar(gravedad)) {
+      return this.#ui.log("Pon el teléfono horizontal, como volante, quieto, y vuelve a calibrar.", "aviso");
+    }
+    this.#ui.log("Neutral capturado: teléfono horizontal y recto. Ya puedes mover el carrito con el teléfono.", "ok");
     this.#pintarEstado();
   }
-
-  #ultimaMuestraDatos = null;
 
   // =================================================================
   // Procesamiento de cada muestra (el «bucle» de la aplicación)
   // =================================================================
   #procesarMuestra(m) {
     this.#ultimaMuestra = m.t;
-    this.#ultimaMuestraDatos = m;
     this.#ui.pintarMuestra(m);
 
-    // Sacudidas: si no hay gravedad fiable, se deshabilitan (regla 4.4)
-    const vertical = this.#gravedad.procesar(m);
-    if (vertical === null && !this.#sinGravedadAvisado) {
+    // Gravedad y sacudidas (vertical y lateral). Sin gravedad fiable, nada se habilita.
+    const proyeccion = this.#gravedad.procesar(m);
+    if (proyeccion === null && !this.#sinGravedadAvisado) {
       this.#sinGravedadAvisado = true;
-      this.#ui.log("Sin aceleración fiable: las sacudidas están deshabilitadas.", "aviso");
-    }
-    const sacudida = vertical === null ? null : this.#sacudida.procesar({ t: m.t, vertical });
-    if (sacudida) {
-      this.#ui.pintarGesto(sacudida === "arriba" ? "sacudirArriba" : "sacudirAbajo", null);
-      this.#arbitro.procesarSacudida(sacudida, m.t);
-    } else if (!this.#sacudida.ocupado(m.t)) {
-      // La orientación se suspende mientras se reconoce o bloquea una sacudida
-      const gesto = this.#orientacion.calibrado ? this.#orientacion.procesar(m) : null;
-      if (gesto) {
-        this.#ui.pintarGesto(gesto);
-        this.#arbitro.procesarGesto(gesto, m.t);
-      }
+      this.#ui.log("Sin aceleración fiable: no se puede mover el carrito con el teléfono.", "aviso");
     }
 
-    if (this.#habilitado && !this.#arbitro.armado) this.#arbitro.armar();
+    // Habilitado = sensores activos + calibrado. El volante decide si está horizontal.
+    const habilitado = Boolean(this.#fuente?.activo) && this.#volante.calibrado;
+    this.#arbitro.setHabilitado(habilitado);
+    const gravedad = this.#gravedadVolante(m);
+    this.#ultimaGravedad = gravedad;
+    this.#ui.pintarVolante(habilitado && gravedad ? this.#volante.relativo(gravedad) : null);
+
+    const sacudida = proyeccion === null ? null : this.#sacudida.procesar({
+      t: m.t, vertical: proyeccion.vertical, lateral: proyeccion.lateral,
+    });
+    if (sacudida) {
+      this.#ui.pintarGesto(GESTO_SACUDIDA[sacudida], null);
+      this.#arbitro.procesarSacudida(sacudida, m.t);
+    } else if (habilitado && !this.#sacudida.ocupado(m.t)) {
+      // El volante se suspende mientras se reconoce o bloquea una sacudida
+      const gesto = this.#volante.procesar(gravedad, m.t);
+      this.#ui.pintarGesto(gesto);
+      this.#arbitro.procesarGesto(gesto, m.t);
+    }
+
+    if (habilitado) this.#arbitro.armar();
     this.#arbitro.tick(m.t);
     this.#pintarEstado();
   }
 
-  // =================================================================
-  // Habilitación, modo y estado
-  // =================================================================
-  #habilitar(activo) {
-    if (activo) {
-      if (!this.#orientacion.calibrado) {
-        return this.#ui.log("Primero calibra con el teléfono en posición neutral.", "aviso");
-      }
-      this.#habilitado = true;
-      this.#arbitro.setHabilitado(true);
-      this.#arbitro.armar();
-      if (!this.#arbitro.armado) this.#ui.log("Pon el teléfono en neutral para armar.", "aviso");
-    } else {
-      this.#habilitado = false;
-      this.#arbitro.setHabilitado(false); // desarma y DETENER si había movimiento
+  /**
+   * Gravedad para el volante: la lectura del instante si es de reposo (sin retraso),
+   * y si no, la estimación filtrada. Durante una sacudida el volante se suspende.
+   */
+  #gravedadVolante(m) {
+    const g = m.incluyeGravedad;
+    if (g && [g.x, g.y, g.z].every(Number.isFinite)) {
+      const mod = Math.hypot(g.x, g.y, g.z);
+      if (mod >= 7 && mod <= 12) return g;
     }
-    this.#pintarEstado();
+    return this.#gravedad.estimacion;
   }
 
+  // =================================================================
+  // Estado
+  // =================================================================
   #pintarEstado() {
-    const modo = this.#ui.modo;
     let estado = "DESARMADO";
-    if (this.#fuente?.activo && this.#orientacion.calibrado && this.#habilitado) {
-      estado = this.#arbitro.armado ? (modo === "enviar" ? "ARMADO" : "LOCAL") : "LOCAL";
-      if (this.#enVuelo) estado = "ENVIANDO";
-    }
+    if (this.#arbitro.armado) estado = this.#ui.modo === "enviar" ? "ARMADO" : "LOCAL";
+    if (this.#enVuelo) estado = "ENVIANDO";
     if (this.#errorActivo) estado = "ERROR";
-    this.#ui.pintarEstadoApp(estado, this.#arbitro.armado);
-    this.#ui.setHabilitarPermitido(Boolean(this.#fuente?.activo) && this.#orientacion.calibrado);
+    this.#ui.pintarEstadoApp(estado);
   }
-
-  #errorActivo = false;
 
   // =================================================================
   // Envío de comandos (solo en modo Enviar, con sesión)
@@ -258,6 +258,15 @@ export class App {
     }
   }
 
+  /** Botón de un toque (encender/apagar, sonido): una sola orden, sin movimiento continuo. */
+  #pulsarBoton(nombre) {
+    if (this.#ui.modo !== "enviar") {
+      return this.#ui.log(`Local: «${nombre}» no se envía. Cambia a «Enviar al carrito» para mandarlo.`, "aviso");
+    }
+    if (!this.#api.conSesion) return this.#ui.log("Inicia sesión para enviar comandos.", "aviso");
+    this.#enviar(nombre, "boton");
+  }
+
   #marcarError(activo) {
     this.#errorActivo = activo;
     if (activo) setTimeout(() => this.#marcarError(false), 4000);
@@ -283,16 +292,6 @@ export class App {
   #detenerManual() {
     this.#arbitro.desarmar("boton-detener");
     this.emitirDetener("botón");
-  }
-
-  #mecanismo(nombre, activo) {
-    if (!this.#api.conSesion || this.#ui.modo !== "enviar") {
-      if (activo) this.#ui.log(`Modo local o sin sesión: «${nombre}» no se envía.`, "aviso");
-      return;
-    }
-    if (!activo) return this.emitirDetener("suelta");
-    if (this.#arbitro.activo !== null) return this.#ui.log("Hay un movimiento activo: espera o pulsa DETENER.", "aviso");
-    this.#enviar(nombre, "mecanismo");
   }
 
   // =================================================================
@@ -324,7 +323,7 @@ export class App {
     }
     await this.#cargarCatalogo();
     this.#ws.conectar(this.#idVehiculo, this.#api.token);
-    this.#pintarMecanismos();
+    this.#pintarBotonesUnicos();
   }
 
   async #cargarCatalogo() {
@@ -351,7 +350,7 @@ export class App {
     this.#ui.pintarSesion({ conectada: false });
     this.#ui.setMensajeLogin(mensaje);
     this.#ui.log(mensaje);
-    this.#pintarMecanismos();
+    this.#pintarBotonesUnicos();
     this.#pintarEstado();
   }
 
@@ -366,7 +365,7 @@ export class App {
   }
 
   // =================================================================
-  // Diagnóstico y mecanismos
+  // Diagnóstico y botones de un toque
   // =================================================================
   async #diagnostico() {
     try {
@@ -383,24 +382,21 @@ export class App {
     }
   }
 
-  #pintarMecanismos() {
-    this.#ui.montarMecanismos(CONFIG.MECANISMOS.map((m) => ({
-      ...m, disponible: this.#catalogo.has(m.nombre),
+  #pintarBotonesUnicos() {
+    this.#ui.montarBotonesUnicos(CONFIG.BOTONES_UNICOS.map((b) => ({
+      ...b, disponible: this.#catalogo.has(b.nombre),
     })));
   }
 
-  /** Simulador: sliders y botones de sacudida (solo local). */
+  /** Simulador (solo local): sliders de giro e inclinación, y botones de sacudida. */
   #conectarControlesSimulador() {
     const campos = document.querySelectorAll("#simulador input[data-campo]");
     for (const input of campos) {
       input.addEventListener("input", () => this.#simulador.fijar(input.dataset.campo, input.value));
     }
-    const sacudir = (sentido) => {
-      this.#simulador.fijar("az", sentido * 15);
-      setTimeout(() => this.#simulador.fijar("az", 0), 150);
-    };
-    document.getElementById("sim-arriba").addEventListener("click", () => sacudir(1));
-    document.getElementById("sim-abajo").addEventListener("click", () => sacudir(-1));
+    for (const boton of document.querySelectorAll("#simulador [data-sacudida]")) {
+      boton.addEventListener("click", () => this.#simulador.sacudir(boton.dataset.sacudida));
+    }
     document.getElementById("simulador").hidden = false;
   }
 }

@@ -4,44 +4,59 @@
 
 const HORA = new Intl.DateTimeFormat("es-MX", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 
+const NOMBRES_GESTO = {
+  neutral: "Neutral (recto)",
+  adelante: "Adelante",
+  atras: "Atrás",
+  izquierda: "Volante a la izquierda",
+  derecha: "Volante a la derecha",
+  sacudirArriba: "Sacudida arriba (brazo)",
+  sacudirAbajo: "Sacudida abajo (brazo)",
+  palaAbrir: "Sacudida derecha (abrir pala)",
+  palaCerrar: "Sacudida izquierda (cerrar pala)",
+  conflicto: "Conflicto (giro e inclinación a la vez)",
+  invalido: "No horizontal o dato inválido",
+  boton: "Botón",
+};
+
 export class Ui {
   #elementos = {};
   #callbacks;
-  #hold = null;
 
   /**
    * @param {{
    *   onActivar: () => void, onCalibrar: () => void, onSimular: () => void,
-   *   onHabilitar: (activo: boolean) => void, onDetener: () => void,
-   *   onModo: (modo: "local"|"enviar") => void, onLogin: (correo: string, contrasena: string) => void,
-   *   onSalir: () => void, onMecanismo: (nombre: string, activo: boolean) => void,
+   *   onDetener: () => void, onModo: (modo: "local"|"enviar") => void,
+   *   onLogin: (correo: string, contrasena: string) => void, onSalir: () => void,
+   *   onBoton: (nombre: string) => void,
    * }} callbacks
    */
   constructor(callbacks) {
     this.#callbacks = callbacks;
     const $ = (id) => document.getElementById(id);
     this.#elementos = {
-      telefono: $("telefono"), telefonoGesto: $("telefono-gesto"), brujula: $("brujula"),
+      telefono: $("telefono"), telefonoGesto: $("telefono-gesto"),
+      giro: $("lect-giro"), inclinacion: $("lect-inclinacion"),
       alpha: $("lect-alpha"), beta: $("lect-beta"), gamma: $("lect-gamma"),
       ax: $("lect-ax"), ay: $("lect-ay"), az: $("lect-az"),
       sensoresNota: $("sensores-nota"),
       indSensores: $("ind-sensores"), indWs: $("ind-ws"), indApi: $("ind-api"), indRds: $("ind-rds"),
       btnActivar: $("btn-activar"), btnCalibrar: $("btn-calibrar"), btnSimular: $("btn-simular"),
-      btnHabilitar: $("btn-habilitar"), btnDetener: $("btn-detener"),
+      btnDetener: $("btn-detener"),
       modoLocal: $("modo-local"), modoEnviar: $("modo-enviar"),
       estadoApp: $("estado-app"), gestoActual: $("gesto-actual"), comandoActual: $("comando-actual"),
       httpActual: $("http-actual"), wssActual: $("wss-actual"),
       formLogin: $("form-login"), loginCorreo: $("login-correo"), loginContrasena: $("login-contrasena"),
       btnLogin: $("btn-login"), btnSalir: $("btn-salir"), sesionEstado: $("sesion-estado"),
-      unidadNombre: $("unidad-nombre"), consola: $("consola"), mecanismosLista: $("mecanismos-lista"),
+      unidadNombre: $("unidad-nombre"), consola: $("consola"), botonesUnicos: $("botones-unicos"),
     };
     this.#enlazar();
   }
 
   // =================================================================
-  // Lecturas y gesto
+  // Lecturas y volante
   // =================================================================
-  /** Muestra ángulos y aceleración; la figura del teléfono sigue la inclinación. */
+  /** Muestra las lecturas crudas (alpha/beta/gamma y aceleración). */
   pintarMuestra(muestra) {
     const e = this.#elementos;
     const fmt = (v, d = 1) => (typeof v === "number" && Number.isFinite(v) ? v.toFixed(d) : "—");
@@ -52,26 +67,30 @@ export class Ui {
     e.ax.textContent = fmt(a?.x, 2);
     e.ay.textContent = fmt(a?.y, 2);
     e.az.textContent = fmt(a?.z, 2);
-    // Visual: beta inclina en X, gamma en Y; alpha gira la brújula
-    const inclinX = Math.max(-45, Math.min(45, muestra.beta ?? 0));
-    const inclinY = Math.max(-45, Math.min(45, muestra.gamma ?? 0));
-    e.telefono.style.transform = `rotateX(${-inclinX}deg) rotateY(${inclinY}deg)`;
-    e.brujula.style.transform = `rotate(${muestra.alpha ?? 0}deg)`;
+  }
+
+  /** Ángulos del volante (relativos al neutral) y dibujo del teléfono girando. */
+  pintarVolante(angulos) {
+    const e = this.#elementos;
+    const fmt = (v) => (typeof v === "number" && Number.isFinite(v) ? `${v.toFixed(0)}°` : "—");
+    e.giro.textContent = fmt(angulos?.giro);
+    e.inclinacion.textContent = fmt(angulos?.inclinacion);
+    if (!angulos) {
+      e.telefono.style.transform = "";
+      return;
+    }
+    const giro = Math.max(-60, Math.min(60, angulos.giro));
+    const incl = Math.max(-45, Math.min(45, angulos.inclinacion));
+    e.telefono.style.transform = `rotate(${giro}deg) rotateX(${incl}deg)`;
   }
 
   pintarSinDatos() {
-    for (const k of ["alpha", "beta", "gamma", "ax", "ay", "az"]) this.#elementos[k].textContent = "—";
+    for (const k of ["alpha", "beta", "gamma", "ax", "ay", "az", "giro", "inclinacion"]) this.#elementos[k].textContent = "—";
     this.#elementos.telefono.style.transform = "";
-    this.#elementos.brujula.style.transform = "";
   }
 
   pintarGesto(gesto, comando) {
-    const nombre = {
-      neutral: "Neutral", adelante: "Adelante", atras: "Atrás", izquierda: "Orugas izquierda",
-      derecha: "Orugas derecha", cabinaIzquierda: "Cabina izquierda", cabinaDerecha: "Cabina derecha",
-      sacudirArriba: "Sacudida arriba", sacudirAbajo: "Sacudida abajo",
-      conflicto: "Conflicto", invalido: "Dato inválido",
-    }[gesto] ?? gesto ?? "—";
+    const nombre = NOMBRES_GESTO[gesto] ?? gesto ?? "—";
     this.#elementos.gestoActual.textContent = nombre;
     this.#elementos.telefonoGesto.textContent = nombre;
     this.#elementos.telefono.dataset.estado = gesto === "neutral" ? "neutro"
@@ -89,11 +108,10 @@ export class Ui {
     this.#elementos.wssActual.textContent = texto;
   }
 
-  pintarEstadoApp(estado, armado = false) {
+  pintarEstadoApp(estado) {
     const el = this.#elementos.estadoApp;
     el.textContent = estado;
     el.dataset.estado = estado.toLowerCase();
-    this.#elementos.btnHabilitar.classList.toggle("activo", armado);
   }
 
   /** Estado de los sensores (activo, denegado, sin API, no HTTPS…). */
@@ -155,10 +173,6 @@ export class Ui {
     this.#elementos.sesionEstado.textContent = texto;
   }
 
-  setHabilitarPermitido(permitido) {
-    this.#elementos.btnHabilitar.disabled = !permitido;
-  }
-
   setBotonesActivar(activo) {
     this.#elementos.btnActivar.innerHTML = "";
     const icono = document.createElement("i");
@@ -186,24 +200,23 @@ export class Ui {
   }
 
   // =================================================================
-  // Mecanismos (botones mantenidos)
+  // Botones de un toque (encender/apagar, sonido)
   // =================================================================
-  /** Dibuja un botón mantenido por mecanismo del catálogo (nombre legible + comando real). */
-  montarMecanismos(lista) {
-    const cont = this.#elementos.mecanismosLista;
+  /** Dibuja botones de un toque (no son movimiento). Se pulsan una sola vez. */
+  montarBotonesUnicos(lista) {
+    const cont = this.#elementos.botonesUnicos;
     cont.replaceChildren();
-    for (const { nombre, etiqueta, disponible } of lista) {
+    for (const { nombre, etiqueta, icono, disponible } of lista) {
       const b = document.createElement("button");
       b.type = "button";
-      b.className = "btn btn-sm btn-outline-light";
+      b.className = "btn btn-outline-light";
       b.dataset.comando = nombre;
       b.disabled = !disponible;
-      b.textContent = etiqueta;
+      const i = document.createElement("i");
+      i.className = `bi ${icono}`;
+      b.append(i, ` ${etiqueta}`);
       b.title = disponible ? `${etiqueta}: ${nombre}` : "Inicia sesión para cargar el catálogo de la unidad";
-      b.addEventListener("pointerdown", (e) => { e.preventDefault(); this.#callbacks.onMecanismo(nombre, true); });
-      for (const fin of ["pointerup", "pointerleave", "pointercancel"]) {
-        b.addEventListener(fin, () => this.#callbacks.onMecanismo(nombre, false));
-      }
+      b.addEventListener("click", () => this.#callbacks.onBoton(nombre));
       cont.append(b);
     }
   }
@@ -226,24 +239,6 @@ export class Ui {
       e.loginContrasena.value = "";
     });
     e.btnSalir.addEventListener("click", () => c.onSalir());
-
-    // Habilitación mantenida: solo mientras el dedo o el mouse está presionado
-    const iniciar = (ev) => {
-      if (e.btnHabilitar.disabled) return;
-      ev.preventDefault();
-      this.#hold = true;
-      c.onHabilitar(true);
-    };
-    const terminar = () => {
-      if (!this.#hold) return;
-      this.#hold = false;
-      c.onHabilitar(false);
-    };
-    e.btnHabilitar.addEventListener("pointerdown", iniciar);
-    for (const fin of ["pointerup", "pointerleave", "pointercancel"]) e.btnHabilitar.addEventListener(fin, terminar);
-    e.btnHabilitar.addEventListener("keydown", (ev) => { if ((ev.key === " " || ev.key === "Enter") && !ev.repeat) iniciar(ev); });
-    e.btnHabilitar.addEventListener("keyup", (ev) => { if (ev.key === " " || ev.key === "Enter") terminar(); });
-    e.btnHabilitar.addEventListener("blur", terminar);
 
     // DETENER por teclado: Escape siempre detiene
     document.addEventListener("keydown", (ev) => {

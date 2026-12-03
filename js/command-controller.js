@@ -5,12 +5,20 @@
 // - Un movimiento activo a la vez. Solo se manda una orden en la TRANSICIÓN
 //   (nunca una por muestra del sensor).
 // - Neutral → DETENER. Conflicto o dato inválido → DETENER y desarme.
-// - Soltar la habilitación, perder sensores o cambiar de modo → desarme y DETENER.
-// - Para rearmar hace falta habilitación mantenida y un neutral visto después.
+// - Dejar de estar horizontal, perder sensores o cambiar de modo → desarme y DETENER.
+// - Para rearmar hace falta estar horizontal (habilitado) y un neutral visto después.
 // - Una sacudida envía su comando como pulso: a los PULSO_SIMULADO_MS se emite
 //   el DETENER (tick). El frenado contrario no genera otra orden (lo bloquea ShakeEngine).
 
 import { CONFIG } from "./config.js";
+
+/** Sentido de sacudida → gesto (la aplicación lo usa para mostrar el gesto). */
+export const GESTO_SACUDIDA = Object.freeze({
+  arriba: "sacudirArriba",
+  abajo: "sacudirAbajo",
+  derecha: "palaAbrir",
+  izquierda: "palaCerrar",
+});
 
 export class CommandController {
   #comandos;            // gesto → nombre de comando (o null si no existe en el catálogo)
@@ -38,7 +46,7 @@ export class CommandController {
   get armado() { return this.#armado; }
   get activo() { return this.#activo; }
 
-  /** Estado de la habilitación mantenida (botón presionado). */
+  /** Habilitado = sensores activos, calibrados y teléfono horizontal (lo decide App). */
   setHabilitado(valor) {
     this.#habilitado = Boolean(valor);
     if (!this.#habilitado) this.desarmar("habilitacion-soltada");
@@ -86,10 +94,11 @@ export class CommandController {
     this.#enviar(gesto, t);
   }
 
-  /** Sacudida reconocida: pulso simulado de sacudidaArriba/sacudidaAbajo. */
+  /** Sacudida reconocida: pulso simulado. Arriba/abajo → brazo; derecha/izquierda → pala. */
   procesarSacudida(sentido, t) {
     if (!this.#armado || this.#activo !== null) return;
-    this.#enviar(sentido === "arriba" ? "sacudirArriba" : "sacudirAbajo", t, true);
+    const gesto = GESTO_SACUDIDA[sentido];
+    if (gesto) this.#enviar(gesto, t, true);
   }
 
   /** Llamar en cada muestra: termina los pulsos cuando vence su tiempo. */

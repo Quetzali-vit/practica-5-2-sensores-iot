@@ -10,36 +10,40 @@ export const CONFIG = Object.freeze({
   VEHICLE_ID_POR_DEFECTO: 1,
   ORIGEN: "WEB-SENSORES",
 
-  // Gesto → nombre del comando en el catálogo real.
+  // Movimientos del carrito con el teléfono horizontal (volante).
+  // Encender/apagar y sonido NO son gestos: van en botones de un toque (BOTONES_UNICOS).
   // null = el catálogo no tiene ese comando: el gesto queda bloqueado y se documenta.
   COMANDOS: Object.freeze({
-    adelante: "AVANZAR",
-    atras: "RETROCEDER",
-    izquierda: "GIRAR_IZQUIERDA",
-    derecha: "GIRAR_DERECHA",
-    cabinaIzquierda: null,          // el catálogo no tiene giro de cabina
-    cabinaDerecha: null,
-    sacudirArriba: "SUBIR_BRAZO",   // no existe SUBIR_PALA; se usa el brazo más cercano
-    sacudirAbajo: "BAJAR_BRAZO",
+    adelante: "AVANZAR",            // parte de arriba del teléfono hacia afuera
+    atras: "RETROCEDER",            // parte de arriba hacia ti
+    izquierda: "GIRAR_IZQUIERDA",   // girar el volante a la izquierda
+    derecha: "GIRAR_DERECHA",       // girar el volante a la derecha
+    sacudirArriba: "SUBIR_BRAZO",   // sacudir hacia arriba: no existe SUBIR_PALA
+    sacudirAbajo: "BAJAR_BRAZO",    // sacudir hacia abajo: no existe BAJAR_PALA
+    palaAbrir: "ABRIR_PALA",        // sacudir a la derecha
+    palaCerrar: "CERRAR_PALA",      // sacudir a la izquierda
     detener: "DETENER",
   }),
 
-  // Mecanismos que NO tienen gesto: se manejan con botones mantenidos
-  MECANISMOS: Object.freeze([
-    { nombre: "ABRIR_PALA", etiqueta: "Abrir pala" },
-    { nombre: "CERRAR_PALA", etiqueta: "Cerrar pala" },
+  // Botones de un toque (no son movimiento): encender/apagar y sonido
+  BOTONES_UNICOS: Object.freeze([
+    { nombre: "ENCENDER_APAGAR", etiqueta: "Encender / apagar", icono: "bi-power" },
+    { nombre: "SONIDO", etiqueta: "Sonido", icono: "bi-volume-up" },
   ]),
 
-  // Umbrales de la práctica (ajustables con pruebas en el teléfono)
-  ZONA_MUERTA_ORUGAS_GRADOS: 10,
-  ZONA_MUERTA_CABINA_GRADOS: 15,
+  // Umbrales (ajustables con pruebas en el teléfono)
+  ZONA_VOLANTE_GRADOS: 15,        // giro del volante antes de girar
+  ZONA_INCLINACION_GRADOS: 20,    // inclinación antes de avanzar/retroceder
   HISTERESIS_GRADOS: 3,
   ESTABILIDAD_MS: 250,
   UMBRAL_SACUDIDA_MS2: 5,
   BLOQUEO_SACUDIDA_MS: 800,
   PULSO_SIMULADO_MS: 500,
   FILTRO_GRAVEDAD: 0.9,           // paso bajo para estimar la gravedad
-  INTERVALO_MUESTRA_MS: 50,       // no se envía un comando por cada muestra
+  // Si al probar en el teléfono el sentido sale al revés, cambia el valor aquí
+  INVERTIR_GIRO: false,
+  INVERTIR_INCLINACION: false,
+  INVERTIR_PALA: false,
 
   HTTP_TIMEOUT_MS: 8000,
   WS_RECONEXION_BASE_MS: 1000,

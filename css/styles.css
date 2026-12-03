@@ -92,9 +92,21 @@ body {
   justify-content: center;
   padding: 8px 0 4px;
 }
+/* Teléfono horizontal (como volante): gira en su plano con el ángulo del volante */
+.escena-guia {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.escena-guia .escena { flex: 1 1 220px; }
+.guia { flex: 1 1 240px; color: var(--texto-suave); }
+.guia-svg { width: 100%; height: auto; display: block; }
+.guia-gestos ul { padding-left: 1.1rem; }
+
 .telefono {
-  width: 150px;
-  height: 260px;
+  width: 240px;
+  height: 150px;
   border-radius: 22px;
   border: 4px solid var(--texto-suave);
   background: linear-gradient(160deg, #1e293b, #0f172a);
@@ -107,8 +119,8 @@ body {
 .telefono[data-estado="activo"] { border-color: var(--acento); }
 .telefono[data-estado="error"] { border-color: var(--error); }
 .pantalla {
-  width: 118px;
-  height: 214px;
+  width: 208px;
+  height: 114px;
   border-radius: 14px;
   background: #020617;
   display: grid;
@@ -231,8 +243,8 @@ body {
 
 /* ----- Escritorio: dos columnas ----- */
 @media (min-width: 992px) {
-  .telefono { width: 180px; height: 310px; }
-  .pantalla { width: 142px; height: 258px; }
+  .telefono { width: 290px; height: 180px; }
+  .pantalla { width: 250px; height: 138px; }
 }
 
 @media (max-width: 380px) {

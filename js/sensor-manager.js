@@ -2,6 +2,7 @@
 //
 // Entrega muestras normalizadas con tiempo monotónico (performance.now()):
 //   { t, alpha, beta, gamma, aceleracion: {x,y,z}|null, incluyeGravedad: {x,y,z}|null }
+// El control usa la gravedad (incluyeGravedad); alpha/beta/gamma solo se muestran.
 // Los motores de gesto reciben solo esto; no conocen el navegador.
 //
 // Requisitos del navegador: contexto HTTPS (GitHub Pages) y, en iOS, permiso
@@ -35,7 +36,7 @@ export class NormalizadorOrientacion {
 export class SensorManager {
   #onMuestra;
   #onEstado;
-  #orientacion = null;     // última orientación recibida (grados)
+  #orientacion = null;     // última orientación recibida (grados), solo para mostrar
   #movimiento = null;      // última aceleración recibida
   #escuchando = false;
   #ultimoMovimiento = 0;   // para marcar datos atrasados
@@ -52,7 +53,7 @@ export class SensorManager {
 
   /** ¿Existe la API en este navegador? */
   static disponible() {
-    return typeof globalThis.DeviceOrientationEvent === "function";
+    return typeof globalThis.DeviceMotionEvent === "function" || typeof globalThis.DeviceOrientationEvent === "function";
   }
 
   /** ¿Estamos en un contexto seguro (HTTPS o localhost)? */
@@ -105,8 +106,8 @@ export class SensorManager {
   #orientacionRecibida(evento) {
     const { alpha, beta, gamma } = evento;
     if ([alpha, beta, gamma].some((v) => v === null || !Number.isFinite(v))) return;
+    // Solo para mostrar lecturas: el control usa la gravedad (DeviceMotion)
     this.#orientacion = NormalizadorOrientacion.aplicar({ alpha, beta, gamma });
-    this.#emitir();
   }
 
   #movimientoRecibido(evento) {
@@ -120,13 +121,14 @@ export class SensorManager {
   }
 
   #emitir() {
-    if (!this.#orientacion) return;
+    // El volante necesita la gravedad: sin aceleración no hay muestra útil
+    if (!this.#movimiento) return;
     const t = performance.now();
-    // Si el movimiento no llega (o está atrasado) se entrega sin aceleración: la sacudida se pausa
-    const movimientoFresco = this.#movimiento && t - this.#ultimoMovimiento < 500;
+    // Si el movimiento no llega (o está atrasado) se entrega sin aceleración: todo se pausa
+    const movimientoFresco = t - this.#ultimoMovimiento < 500;
     this.#onMuestra({
       t,
-      ...this.#orientacion,
+      ...(this.#orientacion ?? { alpha: null, beta: null, gamma: null }),
       aceleracion: movimientoFresco ? this.#movimiento.aceleracion : null,
       incluyeGravedad: movimientoFresco ? this.#movimiento.incluyeGravedad : null,
     });
@@ -135,12 +137,14 @@ export class SensorManager {
 
 /**
  * Fuente simulada para escritorio (solo local): mismas muestras que el teléfono,
- * controladas con sliders. Permite probar la lógica sin sensores.
+ * controladas con sliders (giro del volante, inclinación) y botones de sacudida.
  */
 export class SimulatedSensorSource {
   #onMuestra;
   #onEstado;
-  #estado = { alpha: 0, beta: 0, gamma: 0, ax: 0, ay: 0, az: 0 };
+  #giro = 0;               // grados, como el volante
+  #inclinacion = 0;        // grados, adelante (+) / atrás (−)
+  #sacudida = null;        // { sentido, hasta } durante 150 ms
   #intervalo = null;
 
   constructor({ onMuestra, onEstado }) {
@@ -152,9 +156,15 @@ export class SimulatedSensorSource {
     return this.#intervalo !== null;
   }
 
-  /** Cambia un valor simulado: alpha, beta, gamma, ax, ay o az. */
+  /** Cambia un valor simulado: "giro" o "inclinacion" (grados). */
   fijar(campo, valor) {
-    this.#estado[campo] = Number(valor);
+    if (campo === "giro") this.#giro = Number(valor);
+    if (campo === "inclinacion") this.#inclinacion = Number(valor);
+  }
+
+  /** Simula una sacudida: arriba/abajo (brazo) o derecha/izquierda (pala). */
+  sacudir(sentido) {
+    this.#sacudida = { sentido, hasta: performance.now() + 150 };
   }
 
   start() {
@@ -171,15 +181,37 @@ export class SimulatedSensorSource {
   }
 
   #emitir() {
-    const e = this.#estado;
-    // Gravedad de reposo: el eje Z apunta hacia arriba cuando el teléfono está plano
+    const G = 9.81;
+    const giro = (this.#giro * Math.PI) / 180;
+    const incl = (this.#inclinacion * Math.PI) / 180;
+    // Gravedad del teléfono horizontal girado y en la inclinación indicadas
+    const g = {
+      x: G * Math.cos(incl) * Math.cos(giro),
+      y: G * Math.cos(incl) * Math.sin(giro),
+      z: G * Math.sin(incl),
+    };
+    const lineal = this.#aceleracionSacudida(g);
     this.#onMuestra({
       t: performance.now(),
-      alpha: e.alpha,
-      beta: e.beta,
-      gamma: e.gamma,
-      aceleracion: { x: e.ax, y: e.ay, z: e.az },
-      incluyeGravedad: { x: e.ax, y: e.ay, z: e.az + 9.81 },
+      alpha: null,
+      beta: this.#inclinacion,
+      gamma: this.#giro,
+      aceleracion: lineal,
+      incluyeGravedad: { x: g.x + lineal.x, y: g.y + lineal.y, z: g.z + lineal.z },
     });
+  }
+
+  /** Aceleración lineal de la sacudida activa (15 m/s² en el eje correspondiente). */
+  #aceleracionSacudida(g) {
+    const nada = { x: 0, y: 0, z: 0 };
+    if (!this.#sacudida || performance.now() > this.#sacudida.hasta) return nada;
+    const { sentido } = this.#sacudida;
+    const modG = Math.hypot(g.x, g.y, g.z);
+    const gHat = { x: g.x / modG, y: g.y / modG, z: g.z / modG };
+    const h = Math.hypot(g.x, g.y);
+    const lat = { x: -g.y / h, y: g.x / h, z: 0 }; // mismo eje lateral que GravityProjector
+    const eje = sentido === "arriba" || sentido === "abajo" ? gHat : lat;
+    const signo = sentido === "arriba" || sentido === "derecha" ? 1 : -1;
+    return { x: 15 * signo * eje.x, y: 15 * signo * eje.y, z: 15 * signo * eje.z };
   }
 }

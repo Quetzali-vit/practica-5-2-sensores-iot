@@ -17,7 +17,7 @@
     <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
       <div>
         <h1 class="h4 mb-0">Electrónica sensorial · 5.2</h1>
-        <p class="small text-secondary mb-0">Inclina, gira o sacude el teléfono para mover la excavadora</p>
+        <p class="small text-secondary mb-0">Pon el teléfono horizontal como un volante y muévelo para manejar la excavadora</p>
       </div>
       <div class="d-flex gap-2 flex-wrap" aria-label="Indicadores">
         <span class="chip" id="ind-sensores" data-tono="neutro"><i class="bi bi-phone"></i> Sensores <b>Desactivados</b></span>
@@ -31,23 +31,45 @@
   <main id="principal" class="container-fluid py-3">
     <div class="row g-3">
 
-      <!-- ===== Teléfono y lecturas ===== -->
+      <!-- ===== Teléfono, guía y lecturas ===== -->
       <section class="col-12 col-lg-5" aria-labelledby="t-telefono">
         <div class="panel h-100">
           <h2 id="t-telefono" class="h6 panel-titulo">Teléfono</h2>
-          <div class="escena" aria-hidden="true">
-            <div class="telefono" id="telefono" data-estado="neutro">
-              <div class="pantalla"><span id="telefono-gesto">Neutral</span></div>
+          <div class="escena-guia">
+            <div class="escena" aria-hidden="true">
+              <div class="telefono" id="telefono" data-estado="neutro">
+                <div class="pantalla"><span id="telefono-gesto">Neutral</span></div>
+              </div>
             </div>
-          </div>
-          <div class="brujula-caja">
-            <div class="brujula" id="brujula" aria-hidden="true"><span class="aguja"></span></div>
-            <div class="small">
-              <div>Brújula relativa</div>
-              <div class="text-secondary">Neutro = 0°. La cabina gira con el ángulo relativo (alpha).</div>
-            </div>
+            <figure class="guia mb-0">
+              <svg viewBox="0 0 260 190" role="img" aria-labelledby="guia-titulo guia-desc" class="guia-svg">
+                <title id="guia-titulo">Cómo sostener el teléfono</title>
+                <desc id="guia-desc">Teléfono horizontal sostenido con las dos manos a los lados, pantalla hacia ti, como un volante.</desc>
+                <defs>
+                  <marker id="punta" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                    <path d="M0,0 L10,5 L0,10 z" fill="currentColor"/>
+                  </marker>
+                </defs>
+                <!-- Teléfono horizontal -->
+                <rect x="45" y="62" width="170" height="92" rx="14" fill="#0f172a" stroke="currentColor" stroke-width="3"/>
+                <rect x="54" y="70" width="152" height="76" rx="8" fill="#020617"/>
+                <!-- Manos -->
+                <ellipse cx="32" cy="108" rx="16" ry="24" fill="#22d3ee" opacity=".85"/>
+                <ellipse cx="228" cy="108" rx="16" ry="24" fill="#22d3ee" opacity=".85"/>
+                <!-- Giro del volante -->
+                <path d="M 98 40 A 32 32 0 0 1 162 40" fill="none" stroke="currentColor" stroke-width="2.5" marker-end="url(#punta)"/>
+                <text x="130" y="28" text-anchor="middle" font-size="12" fill="currentColor">giro (volante)</text>
+                <!-- Inclinación: adelante -->
+                <path d="M 252 40 L 252 14" stroke="currentColor" stroke-width="2.5" marker-end="url(#punta)"/>
+                <text x="130" y="176" text-anchor="middle" font-size="12" fill="currentColor">Arriba del teléfono lejos de ti = adelante</text>
+                <text x="130" y="188" text-anchor="middle" font-size="12" fill="currentColor">Hacia ti = atrás · Sacudir arriba/abajo = brazo · a los lados = pala</text>
+              </svg>
+              <figcaption class="small text-secondary mt-1">Sostén el teléfono <b>horizontal</b>, con las dos manos a los lados y la pantalla hacia ti.</figcaption>
+            </figure>
           </div>
           <dl class="lecturas" aria-live="off">
+            <div><dt>Giro del volante</dt><dd><span id="lect-giro">—</span></dd></div>
+            <div><dt>Inclinación</dt><dd><span id="lect-inclinacion">—</span></dd></div>
             <div><dt>alpha (Z)</dt><dd><span id="lect-alpha">—</span> °</dd></div>
             <div><dt>beta (X)</dt><dd><span id="lect-beta">—</span> °</dd></div>
             <div><dt>gamma (Y)</dt><dd><span id="lect-gamma">—</span> °</dd></div>
@@ -66,7 +88,7 @@
 
           <div class="d-flex flex-wrap gap-2 mb-3">
             <button type="button" class="btn btn-primary" id="btn-activar"><i class="bi bi-power"></i> Activar sensores</button>
-            <button type="button" class="btn btn-outline-light" id="btn-calibrar" disabled><i class="bi bi-crosshair"></i> Calibrar (posición neutral)</button>
+            <button type="button" class="btn btn-outline-light" id="btn-calibrar" disabled><i class="bi bi-crosshair"></i> Calibrar (horizontal, quieto)</button>
             <button type="button" class="btn btn-outline-info" id="btn-simular" hidden><i class="bi bi-display"></i> Simulador de escritorio (solo local)</button>
           </div>
 
@@ -78,41 +100,43 @@
               <input type="radio" class="btn-check" name="modo" id="modo-enviar" value="enviar">
               <label class="btn btn-outline-warning" for="modo-enviar">Enviar al carrito</label>
             </div>
-            <p class="small text-secondary mt-1 mb-0">Predeterminado: local. Enviar requiere sesión iniciada y habilitación mantenida.</p>
+            <p class="small text-secondary mt-1 mb-0">Predeterminado: local. Enviar requiere sesión iniciada.</p>
           </fieldset>
 
-          <div class="mb-3">
-            <button type="button" class="btn btn-lg btn-habilitar w-100" id="btn-habilitar" disabled
-                    aria-describedby="ayuda-habilitar">
-              <i class="bi bi-hand-index-thumb"></i> Mantener presionado para mover
-            </button>
-            <p class="small text-secondary mt-1 mb-0" id="ayuda-habilitar">
-              Solo mientras lo mantienes y el teléfono está en neutral se puede mover. Al soltar, se detiene.
-            </p>
+          <div class="guia-gestos mb-3 small">
+            <p class="mb-1"><b>Movimientos (sin tocar la pantalla):</b></p>
+            <ul class="mb-0">
+              <li>Girar el teléfono como volante → orugas izquierda / derecha</li>
+              <li>Inclinar la parte de arriba lejos de ti → avanzar · hacia ti → retroceder</li>
+              <li>Sacudir arriba / abajo → subir / bajar brazo</li>
+              <li>Sacudir a la derecha / izquierda → abrir / cerrar pala</li>
+              <li>Teléfono recto (neutral) o fuera de horizontal → detener</li>
+            </ul>
           </div>
 
           <button type="button" class="btn btn-danger btn-lg w-100 mb-3" id="btn-detener" aria-keyshortcuts="Escape">
             <i class="bi bi-stop-fill"></i> DETENER (Esc)
           </button>
 
+          <div class="mb-3">
+            <p class="small text-secondary mb-1">Un toque (no mueven el carrito)</p>
+            <div class="d-flex flex-wrap gap-2" id="botones-unicos" aria-label="Botones de un toque"></div>
+          </div>
+
           <fieldset class="simulador mb-3" id="simulador" hidden aria-describedby="simulador-ayuda">
             <legend class="form-label small mb-1">Simulador de escritorio (solo local, no es el teléfono)</legend>
-            <p class="small text-secondary mb-2" id="simulador-ayuda">Mueve los controles para simular el teléfono. Sigue siendo local: el modo Enviar también aplica.</p>
+            <p class="small text-secondary mb-2" id="simulador-ayuda">Mueve los controles para simular el teléfono horizontal. Sigue siendo local.</p>
             <div class="row g-2">
-              <div class="col-6 col-md-3"><label class="small" for="sim-beta">beta (adelante/atrás)</label><input type="range" class="form-range" id="sim-beta" min="-60" max="60" value="0" data-campo="beta"></div>
-              <div class="col-6 col-md-3"><label class="small" for="sim-gamma">gamma (lateral)</label><input type="range" class="form-range" id="sim-gamma" min="-60" max="60" value="0" data-campo="gamma"></div>
-              <div class="col-6 col-md-3"><label class="small" for="sim-alpha">alpha (cabina)</label><input type="range" class="form-range" id="sim-alpha" min="-180" max="180" value="0" data-campo="alpha"></div>
-              <div class="col-6 col-md-3 d-flex gap-2 align-items-end">
-                <button type="button" class="btn btn-sm btn-outline-light" id="sim-arriba">Sacudir arriba</button>
-                <button type="button" class="btn btn-sm btn-outline-light" id="sim-abajo">Sacudir abajo</button>
+              <div class="col-6 col-md-3"><label class="small" for="sim-giro">giro del volante (°)</label><input type="range" class="form-range" id="sim-giro" min="-60" max="60" value="0" data-campo="giro"></div>
+              <div class="col-6 col-md-3"><label class="small" for="sim-inclinacion">inclinación (°)</label><input type="range" class="form-range" id="sim-inclinacion" min="-45" max="45" value="0" data-campo="inclinacion"></div>
+              <div class="col-12 col-md-6 d-flex flex-wrap gap-2 align-items-end">
+                <button type="button" class="btn btn-sm btn-outline-light" data-sacudida="arriba">Sacudir arriba</button>
+                <button type="button" class="btn btn-sm btn-outline-light" data-sacudida="abajo">Sacudir abajo</button>
+                <button type="button" class="btn btn-sm btn-outline-light" data-sacudida="izquierda">Sacudir izquierda</button>
+                <button type="button" class="btn btn-sm btn-outline-light" data-sacudida="derecha">Sacudir derecha</button>
               </div>
             </div>
           </fieldset>
-
-          <div class="mecanismos mb-3" id="mecanismos" aria-label="Controles táctiles de los demás mecanismos">
-            <p class="small text-secondary mb-1">Controles táctiles (mantener para mover)</p>
-            <div class="d-flex flex-wrap gap-2" id="mecanismos-lista"></div>
-          </div>
 
           <dl class="estado-grid">
             <div><dt>Estado</dt><dd><span class="badge" id="estado-app" data-estado="desarmado">DESARMADO</span></dd></div>
